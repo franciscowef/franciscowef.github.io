@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DriveFlix — Filmes Google Drive</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#0f1724;color:#fff;}
+  header{padding:1rem;background:#111827;display:flex;justify-content:space-between;align-items:center;}
+  .logo{font-weight:bold;font-size:1.4rem;color:#ff6b6b;}
+  main{max-width:900px;margin:2rem auto;padding:0 1rem;}
+  h2{margin:1rem 0;}
+  form{display:grid;gap:0.5rem;margin-bottom:2rem;background:#1e293b;padding:1rem;border-radius:0.5rem;}
+  input{padding:0.6rem;border:none;border-radius:0.3rem;}
+  button{padding:0.7rem;border:none;border-radius:0.3rem;background:#ff6b6b;color:#fff;cursor:pointer;}
+  button:hover{opacity:0.9;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:1rem;}
+  .card{background:#1e293b;border-radius:0.5rem;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;}
+  .card img{width:100%;height:230px;object-fit:cover;}
+  .card .info{padding:0.5rem;flex:1;}
+  .remove-btn{background:#dc2626;border:none;padding:0.5rem;color:#fff;cursor:pointer;width:100%;}
+  .remove-btn:hover{background:#b91c1c;}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,0.8);display:none;align-items:center;justify-content:center;}
+  .modal-content{background:#000;max-width:800px;width:100%;border-radius:0.5rem;overflow:hidden;}
+  .modal-content iframe{width:100%;height:450px;border:0;}
+  .close{padding:0.5rem;text-align:right;background:#111827;cursor:pointer;}
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo">DriveFlix</div>
+    <div>Seus filmes no Google Drive</div>
+  </header>
+
+  <main>
+    <h2>Área Administrativa</h2>
+    <div id="loginBox">
+      <input type="password" id="adminPass" placeholder="Senha de administrador">
+      <button onclick="login()">Entrar</button>
+    </div>
+
+    <form id="form" style="display:none;">
+      <input type="text" id="title" placeholder="Título do filme" required>
+      <input type="text" id="year" placeholder="Ano (opcional)">
+      <input type="url" id="thumb" placeholder="URL da capa (imagem)" required>
+      <input type="url" id="link" placeholder="Link do Google Drive" required>
+      <button type="submit">Adicionar Filme</button>
+    </form>
+
+    <h2>Catálogo</h2>
+    <div id="catalog" class="grid"></div>
+  </main>
+
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <div class="close" onclick="closeModal()">❌ Fechar</div>
+      <iframe id="player" allowfullscreen></iframe>
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY = "driveflix:data";
+let movies = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let isAdmin = false;
+const ADMIN_PASSWORD = "1234"; // 🔐 Senha do administrador
+
+function saveMovies(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(movies));
+}
+
+function renderCatalog(){
+  const catalog = document.getElementById("catalog");
+  catalog.innerHTML = "";
+  if(movies.length===0){
+    catalog.innerHTML = "<p>Nenhum filme adicionado ainda.</p>";
+    return;
+  }
+  movies.forEach((m,i)=>{
+    const card = document.createElement("div");
+    card.className="card";
+    card.innerHTML = `
+      <img src="${m.thumb}" alt="${m.title}">
+      <div class="info"><strong>${m.title}</strong><br><small>${m.year||""}</small></div>
+    `;
+    card.onclick = ()=>openModal(m.link);
+    if(isAdmin){
+      const btn = document.createElement("button");
+      btn.innerText = "Remover";
+      btn.className = "remove-btn";
+      btn.onclick = e=>{
+        e.stopPropagation();
+        movies.splice(i,1);
+        saveMovies();
+        renderCatalog();
+      };
+      card.appendChild(btn);
+    }
+    catalog.appendChild(card);
+  });
+}
+
+function openModal(link){
+  const id = link.match(/\/d\/([^/]+)/);
+  const preview = id ? `https://drive.google.com/file/d/${id[1]}/preview` : link;
+  document.getElementById("player").src = preview;
+  document.getElementById("modal").style.display="flex";
+}
+function closeModal(){
+  document.getElementById("modal").style.display="none";
+  document.getElementById("player").src="";
+}
+
+document.getElementById("form").onsubmit = e=>{
+  e.preventDefault();
+  if(!isAdmin) return alert("Apenas administradores podem adicionar filmes!");
+  const title=document.getElementById("title").value;
+  const year=document.getElementById("year").value;
+  const thumb=document.getElementById("thumb").value;
+  const link=document.getElementById("link").value;
+  movies.push({title,year,thumb,link});
+  saveMovies();
+  renderCatalog();
+  e.target.reset();
+};
+
+function login(){
+  const pass=document.getElementById("adminPass").value;
+  if(pass===ADMIN_PASSWORD){
+    isAdmin=true;
+    document.getElementById("loginBox").style.display="none";
+    document.getElementById("form").style.display="grid";
+    renderCatalog();
+  } else {
+    alert("Senha incorreta!");
+  }
+}
+
+renderCatalog();
+</script>
+</body>
+</html>
